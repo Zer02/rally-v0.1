@@ -154,7 +154,7 @@ test('roundRobinTop: points, then wins, then games won; the top five by default'
   assert.deepEqual(h.roundRobinTop([]), [])
 })
 
-test('showsRoundRobinBoard: tennis only', () => {
-  assert.equal(h.showsRoundRobinBoard('tennis'), true)
-  for (const k of ['pingpong', 'pickleball', 'padel', 'squash', 'badminton', '', null, undefined]) assert.equal(h.showsRoundRobinBoard(k), false, String(k))
+test('showsRoundRobinBoard: every sport, but not when there is no sport', () => {
+  for (const k of ['tennis', 'pingpong', 'pickleball', 'padel', 'squash', 'badminton']) assert.equal(h.showsRoundRobinBoard(k), true, k)
+  for (const k of ['', null, undefined]) assert.equal(h.showsRoundRobinBoard(k), false, String(k))
 })

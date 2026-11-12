@@ -1,5 +1,5 @@
 <!--
-  HomeDashboard — v0.0.7.6 (greeting is a picture banner since v0.0.9.1; tennis shows the round robin standings under the ladder since v0.0.9.2). A signed-in player's day on one screen: where they stand in the
+  HomeDashboard — v0.0.7.6 (greeting is a picture banner since v0.0.9.1; the round robin standings sit under the ladder, tennis since v0.0.9.2 and every sport since v0.0.9.4). A signed-in player's day on one screen: where they stand in the
   season, their matches this week, their level, and the two things they do most.
   Everything here is read from stores the other pages already use; nothing new on the server.
 -->
@@ -130,7 +130,7 @@ const leagueStore = useLeagueStore()
 
 // The league's numbers and the top of the ladder, the same as a visitor sees on the welcome page.
 const { leagueId, loaded: homeLoaded, players, matches, matchesWeek, streak: dayStreak, ladder, season: homeSeason, roundRobin } = useHomeData()
-// a tennis league also shows the round robin standings, under the ladder
+// every league also shows the round robin standings, under the ladder
 const showRr = computed(() => showsRoundRobinBoard(sport.value.key))
 
 const ready = ref(false)

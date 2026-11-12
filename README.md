@@ -1,6 +1,6 @@
 # RALLY 🏓
 
-> Current version: **v0.0.9.3**
+> Current version: **v0.0.9.4**
 
 Building-scale ping pong rating tracker. Vue 3 + Vite + Supabase. No SSR, no complexity — just a fast, clean app for ~20–50 players in a shared space.
 
@@ -932,6 +932,18 @@ Building-scale ping pong rating tracker. Vue 3 + Vite + Supabase. No SSR, no com
 - **Sabotage check:** against the previous component, the simulated Enter / Go sign-in fails (url `/leaderboard`, bar not shown) and so does the removed-box check. A version of the fix that clears "typing" on any page change, without looking at focus, fails the "hides while a typing box has focus" checks. The first version of my removed-box test used a removal the simulation did not cover and passed on the old component, so I widened the simulation until it failed there.
 - **Not confirmed on a real phone:** I reproduced this with a simulated browser, not on Safari or your phone. If the bar still disappears after signing in on your phone with this version, tell me which phone and browser and whether you used the Go key or tapped the button.
 - **Results:** JS 63, database 126 (0 skipped), browser 1079 checks pass, and the production build is clean.
+
+### v0.0.9.4 — The round robin standings now show on every sport's home page
+
+> The "Round robin standings" card under the ladder, which v0.0.9.2 added for tennis leagues only, now also shows for table tennis (and every other sport). Signed-in players and visitors both get it. Frontend only: no migration.
+
+- **What changed:** `showsRoundRobinBoard` in `src/lib/homeStats.ts` used to say yes only for tennis; it now says yes for any league that has a sport. The card, its data and its place (under the ladder, same column and width) are the same as in v0.0.9.2. Narrowing it again is a one-line change in that function.
+- **Changed:** `src/lib/homeStats.ts`, `src/components/home/HomeDashboard.vue`, `src/components/home/HomeWelcome.vue`, `src/components/home/HomeRoundRobinCard.vue` (comments only in the last three), `tests/js/homestats.test.mjs`, `tests/browser/run.mjs`.
+- **Manual steps:** none beyond deploying the frontend.
+- **Tests:** the rule now says yes for tennis, table tennis, pickleball, padel, squash and badminton and no when there is no sport (JS). The browser section that used to prove table tennis had no card now runs the same checks for tennis and table tennis, signed in and as a visitor, at 375 and 1280: the top five standings in order (22, 19, 16, 13, 10 points), the title and season, the columns, "View all" going to the Leaderboard, the ladder unchanged, the card under the ladder in the same column and width, no sideways scroll, no page errors, and the short "standings appear once the first week starts" message when nobody is enrolled yet.
+- **Sabotage check:** the rule put back to tennis only, the signed-in home alone left tennis only, and the visitor home alone left tennis only each fail the table tennis checks; a rule that says yes even with no sport fails the JS test.
+- **Looked at, not just tested:** I opened the table tennis home, signed in at 1280 and as a visitor at 375, and looked at it.
+- **Results:** JS 63, database 126 (0 skipped), browser 1119 checks pass, and the production build is clean.
 
 ## Quick start
 

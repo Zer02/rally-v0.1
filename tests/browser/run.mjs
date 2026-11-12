@@ -982,7 +982,7 @@ try {
       ok(Math.abs(g.gap) <= 1.5, `${T}: the page ends on the banner, no empty space under it (gap ${g.gap}px)`)
       ok(g.inside, `${T}: the slogan sits inside the banner`)
       ok(g.sw <= g.iw && g.wide >= g.iw - 1, `${T}: the banner spans the whole width and nothing scrolls sideways (${g.wide} of ${g.iw})`)
-      // the page is about 1420px tall at these widths for table tennis and about 1900px for tennis (v0.0.9.2: the round robin card under the ladder),
+      // the page is about 1900px tall at these widths for both sports (v0.0.9.2 and v0.0.9.4: the round robin card under the ladder),
       // so only a window taller than that has spare height to fill
       if (height >= 2600) ok(g.h > 160, `${T}: on a tall screen the banner takes the spare height (${g.h}px) instead of leaving a gap`)
       ok(p.errs.length === 0, `${T}: no page errors ${p.errs}`)
@@ -1063,14 +1063,16 @@ try {
     await close(p)
   }
 
-  // ── 19. The round robin standings under the ladder, tennis only (v0.0.9.2) ─────────────────────────────────
+  // ── 19. The round robin standings under the ladder, tennis (v0.0.9.2) and table tennis (v0.0.9.4) ─────────────────────────────────
   // Fixture, by hand: rr_points 22, 19, 16, 13, 10, 7 and wins/losses 5-0, 4-1, 3-2, 2-3, 1-4, 0-5 for Alexandra R., Bartholomew N.,
   // Cat, Dmitri V., Eloise F., Finn. The card shows the top five. (Ratings are 1180 down to 940, so these numbers can only come from the season.)
-  section('home: round robin standings under the ladder for tennis, not for table tennis')
+  // Table tennis uses the same season fixture, so it must show the same standings.
+  section('home: round robin standings under the ladder, for tennis and for table tennis')
   const WANT = [['1', 'Alexandra R.', '22', '5–0'], ['2', 'Bartholomew N.', '19', '4–1'], ['3', 'Cat', '16', '3–2'], ['4', 'Dmitri V.', '13', '2–3'], ['5', 'Eloise F.', '10', '1–4']]
+  for (const [sport, sportFlags] of [['tennis', {}], ['table tennis', { pingpong: true }]])
   for (const who of ['player', 'visitor']) for (const width of [375, 1280]) {
-    const T = `tennis ${who} home @${width}`
-    const p = await open('/', { width, ...(who === 'visitor' ? { anon: true } : {}) })
+    const T = `${sport} ${who} home @${width}`
+    const p = await open('/', { width, ...sportFlags, ...(who === 'visitor' ? { anon: true } : {}) })
     await p.waitForSelector('[data-test="rr-card"] tbody tr', { timeout: 5000 }).catch(() => {})
     const rr = await p.evaluate(() => {
       const c = document.querySelector('[data-test="rr-card"]'), l = document.querySelector('[data-test="ladder-card"]')
@@ -1096,19 +1098,13 @@ try {
     ok(p.errs.length === 0, `${T}: no page errors ${p.errs}`)
     await close(p)
   }
+  for (const [sport, sportFlags] of [['tennis', {}], ['table tennis', { pingpong: true }]])
   for (const who of ['player', 'visitor']) {
-    const p = await open('/', { width: 1280, pingpong: true, ...(who === 'visitor' ? { anon: true } : {}) })
-    await p.waitForSelector('[data-test="ladder-card"] tbody tr', { timeout: 5000 }).catch(() => {})
-    ok(await p.locator('[data-test="ladder-card"]').count() === 1 && await p.locator('[data-test="rr-card"]').count() === 0, `table tennis ${who} home: the ladder alone, no round robin card`)
-    ok(p.errs.length === 0, `table tennis ${who} home: no page errors ${p.errs}`)
-    await close(p)
-  }
-  for (const who of ['player', 'visitor']) {
-    const p = await open('/', { width: 375, norr: true, ...(who === 'visitor' ? { anon: true } : {}) })
+    const p = await open('/', { width: 375, norr: true, ...sportFlags, ...(who === 'visitor' ? { anon: true } : {}) })
     await p.waitForSelector('[data-test="rr-card"]', { timeout: 5000 }).catch(() => {})
     const e = await p.evaluate(() => ({ rows: document.querySelectorAll('[data-test="rr-card"] tbody tr').length, msg: document.querySelector('[data-test="rr-empty"]')?.textContent?.trim() }))
-    ok(e.rows === 0 && e.msg === 'Standings appear once the first week of the season starts.', `tennis ${who} home, nobody enrolled yet: a short message, not an empty table (${JSON.stringify(e)})`)
-    ok(p.errs.length === 0, `tennis ${who} home, nobody enrolled: no page errors ${p.errs}`)
+    ok(e.rows === 0 && e.msg === 'Standings appear once the first week of the season starts.', `${sport} ${who} home, nobody enrolled yet: a short message, not an empty table (${JSON.stringify(e)})`)
+    ok(p.errs.length === 0, `${sport} ${who} home, nobody enrolled: no page errors ${p.errs}`)
     await close(p)
   }
 

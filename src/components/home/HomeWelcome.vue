@@ -1,5 +1,5 @@
 <!--
-  HomeWelcome — v0.0.8.6 (picture from heroScene since v0.0.9.1; tennis shows the round robin standings under the ladder since v0.0.9.2). What a visitor (not signed in) sees, in the style of the new mockups: a hero with the
+  HomeWelcome — v0.0.8.6 (picture from heroScene since v0.0.9.1; the round robin standings sit under the ladder, tennis since v0.0.9.2 and every sport since v0.0.9.4). What a visitor (not signed in) sees, in the style of the new mockups: a hero with the
   pitch, two buttons and an illustration; the league's numbers; the top of the ladder beside the round robin's
   week; and a row of what Rally does. Numbers come from tables anyone can read, so a visitor sees the same as a
   member. When no league is known yet, the numbers and cards are left out and the pitch stands on its own.
@@ -63,7 +63,7 @@ const shownSport = computed(() => {
   return l ? getSport(l.sport) : sport.value
 })
 const copy = computed(() => heroCopy(shownSport.value))
-// a tennis league also shows the round robin standings, under the ladder
+// every league also shows the round robin standings, under the ladder
 const showRr = computed(() => showsRoundRobinBoard(shownSport.value.key))
 // The hero picture: a dusk tennis court for court sports, an outdoor ping pong table for table sports.
 // The files, their sizes and their crops live in heroScene, which the signed-in home and the profile header share.

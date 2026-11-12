@@ -1,4 +1,4 @@
-// src/lib/homeStats.ts — v0.0.9.2
+// src/lib/homeStats.ts — v0.0.9.4
 //
 // Small pure helpers behind the home page's numbers. They only describe data the app already
 // has (completed matches, rating history, names); nothing here is invented or scheduled.
@@ -175,7 +175,8 @@ export function roundRobinTop(rows: RoundRobinInput[], limit = 5): RoundRobinRow
     }))
 }
 
-/** Only a tennis league shows the round robin standings on the home page; table tennis (and the rest) keep the ladder alone. */
+/** Every sport's home page shows the round robin standings under the ladder (v0.0.9.4; from v0.0.9.2 to v0.0.9.3 it was tennis only).
+ *  False only when there is no sport, that is, no league is shown. Kept as one function so narrowing it again is a one-line change. */
 export function showsRoundRobinBoard(sportKey: string | null | undefined): boolean {
-  return sportKey === 'tennis'
+  return !!sportKey
 }
