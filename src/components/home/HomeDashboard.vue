@@ -1,5 +1,5 @@
 <!--
-  HomeDashboard — v0.0.7.6 (greeting is a picture banner since v0.0.9.1; the round robin standings sit under the ladder, tennis since v0.0.9.2 and every sport since v0.0.9.4). A signed-in player's day on one screen: where they stand in the
+  HomeDashboard — v0.0.7.6 (greeting is a picture banner since v0.0.9.1; one leaderboard at a time, switched between the ladder and the round robin standings since v0.0.9.5). A signed-in player's day on one screen: where they stand in the
   season, their matches this week, their level, and the two things they do most.
   Everything here is read from stores the other pages already use; nothing new on the server.
 -->
@@ -90,8 +90,7 @@
       </p>
     </RouterLink>
 
-    <HomeLadderCard v-if="homeLoaded" class="ladder-card" :rows="ladder" />
-    <HomeRoundRobinCard v-if="homeLoaded && showRr" class="rr-card" :rows="roundRobin" :season-name="homeSeason?.name" />
+    <HomeBoardPanel v-if="homeLoaded" class="board-card" :ladder="ladder" :round-robin="roundRobin" :season-name="homeSeason?.name" :show-toggle="showRr" />
 
     <!-- The two things players do most (the rest is in the tab bar) -->
     <div class="actions">
@@ -111,8 +110,7 @@ import { usePlayersStore } from '@/stores/players'
 import { useLeagueStore } from '@/stores/leagues'
 import JoinLeagueCard from '@/components/league/JoinLeagueCard.vue'
 import HomeStatStrip from '@/components/home/HomeStatStrip.vue'
-import HomeLadderCard from '@/components/home/HomeLadderCard.vue'
-import HomeRoundRobinCard from '@/components/home/HomeRoundRobinCard.vue'
+import HomeBoardPanel from '@/components/home/HomeBoardPanel.vue'
 import SceneBackdrop from '@/components/ui/SceneBackdrop.vue'
 import { useHomeData } from '@/composables/useHomeData'
 import { heroCopy, showsRoundRobinBoard } from '@/lib/homeStats'
@@ -130,7 +128,7 @@ const leagueStore = useLeagueStore()
 
 // The league's numbers and the top of the ladder, the same as a visitor sees on the welcome page.
 const { leagueId, loaded: homeLoaded, players, matches, matchesWeek, streak: dayStreak, ladder, season: homeSeason, roundRobin } = useHomeData()
-// every league also shows the round robin standings, under the ladder
+// a league can show the ladder or the round robin standings, one at a time (the person's choice is remembered)
 const showRr = computed(() => showsRoundRobinBoard(sport.value.key))
 
 const ready = ref(false)
@@ -267,8 +265,7 @@ const lp = computed(() => levelProgress(me.value?.pass_xp ?? 0, sport.value))  /
   .season-card { grid-column: 1; grid-row: 1; }
   .level-card  { grid-column: 1; grid-row: 2; }
   .week-card   { grid-column: 2; grid-row: 1 / span 2; }
-  .ladder-card { grid-column: 1 / -1; grid-row: 3; }
-  .rr-card     { grid-column: 1 / -1; grid-row: 4; }
+  .board-card  { grid-column: 1 / -1; grid-row: 3; }
   .actions     { grid-column: 1 / -1; max-width: 26rem; }
 }
 @media (min-width: 700px) and (max-width: 899px) {

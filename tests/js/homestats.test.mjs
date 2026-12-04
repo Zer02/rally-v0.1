@@ -158,3 +158,19 @@ test('showsRoundRobinBoard: every sport, but not when there is no sport', () => 
   for (const k of ['tennis', 'pingpong', 'pickleball', 'padel', 'squash', 'badminton']) assert.equal(h.showsRoundRobinBoard(k), true, k)
   for (const k of ['', null, undefined]) assert.equal(h.showsRoundRobinBoard(k), false, String(k))
 })
+
+// ── v0.0.9.5: which leaderboard the home page shows, remembered for each person ────────────────────────────
+test('homeBoardKey: one key per signed-in user, and one for a visitor', () => {
+  assert.equal(h.homeBoardKey('abc-123'), 'rally.homeBoard.abc-123')
+  assert.equal(h.homeBoardKey('other'), 'rally.homeBoard.other')
+  assert.notEqual(h.homeBoardKey('abc-123'), h.homeBoardKey('other'))
+  for (const none of [null, undefined, '']) assert.equal(h.homeBoardKey(none), 'rally.homeBoard.visitor')
+  assert.notEqual(h.homeBoardKey('visitor-not'), h.homeBoardKey(null))
+})
+
+test('parseHomeBoard: only an exact "roundrobin" is the round robin; anything else is the ladder', () => {
+  assert.equal(h.parseHomeBoard('roundrobin'), 'roundrobin')
+  assert.equal(h.parseHomeBoard('ladder'), 'ladder')
+  for (const bad of [null, undefined, '', 'Roundrobin', 'round robin', 'RR', 'garbage', 0, 1, true, {}, []]) assert.equal(h.parseHomeBoard(bad), 'ladder', String(bad))
+})
+

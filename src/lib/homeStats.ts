@@ -1,4 +1,4 @@
-// src/lib/homeStats.ts — v0.0.9.4
+// src/lib/homeStats.ts — v0.0.9.5
 //
 // Small pure helpers behind the home page's numbers. They only describe data the app already
 // has (completed matches, rating history, names); nothing here is invented or scheduled.
@@ -179,4 +179,17 @@ export function roundRobinTop(rows: RoundRobinInput[], limit = 5): RoundRobinRow
  *  False only when there is no sport, that is, no league is shown. Kept as one function so narrowing it again is a one-line change. */
 export function showsRoundRobinBoard(sportKey: string | null | undefined): boolean {
   return !!sportKey
+}
+
+/** Which leaderboard the home page shows: the ladder, or this season's round robin standings. */
+export type HomeBoard = 'ladder' | 'roundrobin'
+
+/** Where one person's choice is remembered on this device: one key per signed-in user, and one for a visitor who is not signed in. */
+export function homeBoardKey(userId: string | null | undefined): string {
+  return `rally.homeBoard.${userId ? userId : 'visitor'}`
+}
+
+/** A stored choice back into a HomeBoard. Anything that is not exactly "roundrobin" (nothing stored, an old or damaged value) is the ladder. */
+export function parseHomeBoard(raw: unknown): HomeBoard {
+  return raw === 'roundrobin' ? 'roundrobin' : 'ladder'
 }

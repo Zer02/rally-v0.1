@@ -1,5 +1,5 @@
-<!-- HomeRoundRobinCard — v0.0.9.2. The top of this season's round robin standings, shown under the ladder on a league's
-     home page (every sport since v0.0.9.4): rank, name, round robin points and win–loss record. Same order as the Leaderboard page. -->
+<!-- HomeRoundRobinCard — v0.0.9.2. The top of this season's round robin standings, shown on a league's home page in place of the ladder when
+     the person switches to it (HomeBoardPanel, v0.0.9.5): rank, name, round robin points and win–loss record. Same order as the Leaderboard page. -->
 <template>
   <section class="card panel" data-test="rr-card">
     <header class="panel-head">

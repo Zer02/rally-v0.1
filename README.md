@@ -1,6 +1,6 @@
 # RALLY 🏓
 
-> Current version: **v0.0.9.4**
+> Current version: **v0.0.9.5**
 
 Building-scale ping pong rating tracker. Vue 3 + Vite + Supabase. No SSR, no complexity — just a fast, clean app for ~20–50 players in a shared space.
 
@@ -944,6 +944,20 @@ Building-scale ping pong rating tracker. Vue 3 + Vite + Supabase. No SSR, no com
 - **Sabotage check:** the rule put back to tennis only, the signed-in home alone left tennis only, and the visitor home alone left tennis only each fail the table tennis checks; a rule that says yes even with no sport fails the JS test.
 - **Looked at, not just tested:** I opened the table tennis home, signed in at 1280 and as a visitor at 375, and looked at it.
 - **Results:** JS 63, database 126 (0 skipped), browser 1119 checks pass, and the production build is clean.
+
+### v0.0.9.5 — One leaderboard at a time on the home page, with a switch
+
+> The home page no longer stacks the ladder and the round robin standings. It shows one at a time, with a **Ladder | Round robin** switch above the card, and remembers which one each person last chose. Frontend only: no migration.
+
+- **What you see:** the ladder is the default (as before the round robin card was added). Tap **Round robin** and the same spot shows this season's standings (top five, points and win–loss, "View all" to the Leaderboard); tap **Ladder** to go back. It works the same for tennis and table tennis, signed in and as a visitor, and the switch sits above the card and is at least 40px tall to tap.
+- **Remembered per person:** the choice is stored in the browser under one key for each signed-in user, and one for a visitor who is not signed in, so one person's choice never shows for another, and signing in or out shows that person's own. It is remembered on that device and browser, not across devices (that would need a database change). If the browser will not store it, the switch still works for that visit and the next one starts on the ladder. A stored value that is not a real choice means the ladder.
+- **How it is built:** a new `HomeBoardPanel` (the switch and the chosen card) used by both the signed-in home and the visitor home, a new `useHomeBoard` composable (reads and writes the choice), and two small pure helpers in `src/lib/homeStats.ts`: `homeBoardKey` and `parseHomeBoard`. The round robin card, its data and `showsRoundRobinBoard` (every sport) are as in v0.0.9.4.
+- **New:** `src/components/home/HomeBoardPanel.vue`, `src/composables/useHomeBoard.ts`. **Changed:** `src/components/home/HomeDashboard.vue`, `src/components/home/HomeWelcome.vue`, `src/components/home/HomeRoundRobinCard.vue` (comment only), `src/lib/homeStats.ts`, `tests/js/homestats.test.mjs`, `tests/browser/run.mjs`.
+- **Manual steps:** none beyond deploying the frontend.
+- **Tests:** JS: the storage key is one per user and one for a visitor, and only an exact "roundrobin" counts as the round robin. Browser, for tennis and table tennis, signed in and as a visitor, at 375 and 1280: by default one leaderboard, the ladder, with the switch above it; both buttons are big enough to tap and not covered; switching shows only the standings (the top five in order, title, season, columns, "View all" link) in the same place and width; switching back; the choice stored under the right key and kept after a reload, after visiting another page and coming back, and when switched back to the ladder; no sideways scroll or page errors. Also: the keyboard (Space and Enter), a visitor's or another user's stored choice not showing for someone else, a damaged stored value, a browser that refuses to store anything, and the "standings appear once the first week starts" message when nobody is enrolled. The old checks that expected both cards at once are replaced.
+- **Sabotage check:** I broke it on purpose in these ways and each one fails a check: the choice not stored, everyone sharing one key, both cards shown at once, the round robin as the default, the buttons not showing which is on, a storage error not caught, and the stored choice ignored on load.
+- **Looked at, not just tested:** I opened the home page as a visitor at 375 (round robin chosen) and 1280 (ladder chosen, table tennis) and looked at it.
+- **Results:** JS 65, database 126 (0 skipped), browser 1219 checks pass, and the production build is clean.
 
 ## Quick start
 

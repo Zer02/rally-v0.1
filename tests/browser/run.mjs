@@ -30,7 +30,7 @@ let pass = 0, fail = 0
 const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log('  FAIL', msg) } }
 const section = name => console.log('▸', name)
 
-async function open(path, { noRemovalFocusout = false, width = 375, anon = false, noladder = false, pending = false, streak = false, nonmember = false, ghost = false, crowd = false, above = false, farabove = false, notadmin = false, bracketerr = false, elo = false, pingpong = false, norr = false, noleague = false, byeweek = false, twoleagues = false, ua, standalone = false } = {}) {
+async function open(path, { noRemovalFocusout = false, width = 375, anon = false, noladder = false, pending = false, streak = false, nonmember = false, ghost = false, crowd = false, above = false, farabove = false, notadmin = false, bracketerr = false, elo = false, pingpong = false, norr = false, noleague = false, byeweek = false, twoleagues = false, ua, standalone = false, ls = {}, blockBoardStorage = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 700, ...(ua ? { userAgent: ua } : {}) })
   // Pretend the page is running as an installed app (display-mode: standalone).
   if (standalone) await ctx.addInitScript(() => {
@@ -47,6 +47,12 @@ async function open(path, { noRemovalFocusout = false, width = 375, anon = false
     const stop = e => { if (removing) e.stopImmediatePropagation() }
     window.addEventListener('focusout', stop, true); window.addEventListener('blur', stop, true)
   })
+  // ls: values to find in the browser's storage when the page first opens (kept if already there, so a reload does not undo a choice).
+  // blockBoardStorage: a browser that refuses to store the home page's leaderboard choice (private mode, storage blocked).
+  await ctx.addInitScript(({ ls, block }) => {
+    for (const [k, v] of Object.entries(ls)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v)
+    if (block) { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (String(k).startsWith('rally.homeBoard.')) throw new DOMException('blocked', 'QuotaExceededError'); return real.call(this, k, v) } }
+  }, { ls, block: blockBoardStorage })
   await ctx.addInitScript(f => {
     localStorage.setItem('rally.currentLeague', '00000000-0000-0000-0000-0000000000aa')
     for (const [k, v] of Object.entries(f)) v ? localStorage.setItem(k, '1') : localStorage.removeItem(k)
@@ -982,7 +988,7 @@ try {
       ok(Math.abs(g.gap) <= 1.5, `${T}: the page ends on the banner, no empty space under it (gap ${g.gap}px)`)
       ok(g.inside, `${T}: the slogan sits inside the banner`)
       ok(g.sw <= g.iw && g.wide >= g.iw - 1, `${T}: the banner spans the whole width and nothing scrolls sideways (${g.wide} of ${g.iw})`)
-      // the page is about 1900px tall at these widths for both sports (v0.0.9.2 and v0.0.9.4: the round robin card under the ladder),
+      // the page is well under 2600px tall at these widths (it shows one leaderboard at a time, v0.0.9.5),
       // so only a window taller than that has spare height to fill
       if (height >= 2600) ok(g.h > 160, `${T}: on a tall screen the banner takes the spare height (${g.h}px) instead of leaving a gap`)
       ok(p.errs.length === 0, `${T}: no page errors ${p.errs}`)
@@ -1063,45 +1069,127 @@ try {
     await close(p)
   }
 
-  // ── 19. The round robin standings under the ladder, tennis (v0.0.9.2) and table tennis (v0.0.9.4) ─────────────────────────────────
+  // ── 19. One leaderboard at a time on the home page: the ladder or the round robin standings, remembered per person (v0.0.9.5) ──
   // Fixture, by hand: rr_points 22, 19, 16, 13, 10, 7 and wins/losses 5-0, 4-1, 3-2, 2-3, 1-4, 0-5 for Alexandra R., Bartholomew N.,
   // Cat, Dmitri V., Eloise F., Finn. The card shows the top five. (Ratings are 1180 down to 940, so these numbers can only come from the season.)
-  // Table tennis uses the same season fixture, so it must show the same standings.
-  section('home: round robin standings under the ladder, for tennis and for table tennis')
+  // The ladder shows by default (as before v0.0.9.2). Table tennis uses the same season fixture, so it must show the same standings.
+  section('home: a switch between the ladder and the round robin standings, one at a time, remembered per person')
   const WANT = [['1', 'Alexandra R.', '22', '5–0'], ['2', 'Bartholomew N.', '19', '4–1'], ['3', 'Cat', '16', '3–2'], ['4', 'Dmitri V.', '13', '2–3'], ['5', 'Eloise F.', '10', '1–4']]
+  const SNAP = () => {
+    const q = sel => document.querySelector(sel), raw = e => e.textContent.replace(/\s+/g, ' ').trim(), t = e => e.innerText.replace(/\s+/g, ' ').trim()
+    const tg = q('[data-test="board-toggle"]'), lad = q('[data-test="ladder-card"]'), rr = q('[data-test="rr-card"]'), card = lad || rr
+    // positions on the page, not on the screen: tapping scrolls the page, which must not look like the card moving
+    const rect = e => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top + scrollY), bottom: Math.round(r.bottom + scrollY), left: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height) } }
+    return { n: document.querySelectorAll('[data-test="ladder-card"], [data-test="rr-card"]').length, ladder: !!lad, rr: !!rr,
+      btns: tg ? [...tg.querySelectorAll('button')].map(b => [raw(b), b.getAttribute('aria-pressed')]) : null,
+      rows: rr ? [...rr.querySelectorAll('tbody tr')].map(tr => [t(tr.querySelector('.rank')), t(tr.querySelector('.nm')), t(tr.querySelector('[data-test="rr-points"]')), t(tr.querySelector('.rec'))]) : [],
+      ladderRows: lad ? lad.querySelectorAll('tbody tr').length : 0, ladderHeads: lad ? [...lad.querySelectorAll('th')].map(raw) : [],
+      title: rr ? raw(rr.querySelector('h2')) : '', sub: rr ? raw(rr.querySelector('.panel-sub')) : '', heads: rr ? [...rr.querySelectorAll('th')].map(raw) : [],
+      link: rr?.querySelector('a.panel-link')?.getAttribute('href'), tgr: tg ? rect(tg) : null, cr: card ? rect(card) : null,
+      sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }
+  }
+  const STORED = p => p.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith('rally.homeBoard.')).map(k => [k, localStorage.getItem(k)])))
+  const press = async (p, width, name) => { const l = p.locator(`[data-test="${name}"]`); if (width < 700) await l.tap(); else await l.click(); await p.waitForTimeout(300) }
+  const asWho = who => (who === 'visitor' ? { anon: true } : {})
+
   for (const [sport, sportFlags] of [['tennis', {}], ['table tennis', { pingpong: true }]])
   for (const who of ['player', 'visitor']) for (const width of [375, 1280]) {
     const T = `${sport} ${who} home @${width}`
-    const p = await open('/', { width, ...sportFlags, ...(who === 'visitor' ? { anon: true } : {}) })
-    await p.waitForSelector('[data-test="rr-card"] tbody tr', { timeout: 5000 }).catch(() => {})
-    const rr = await p.evaluate(() => {
-      const c = document.querySelector('[data-test="rr-card"]'), l = document.querySelector('[data-test="ladder-card"]')
-      if (!c || !l) return null
-      const rect = e => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), w: Math.round(r.width) } }
-      const t = e => e.innerText.replace(/\s+/g, ' ').trim(), raw = e => e.textContent.replace(/\s+/g, ' ').trim()   // raw: as written, before CSS upper-cases it
-      return { rows: [...c.querySelectorAll('tbody tr')].map(tr => [t(tr.querySelector('.rank')), t(tr.querySelector('.nm')), t(tr.querySelector('[data-test="rr-points"]')), t(tr.querySelector('.rec'))]),
-        title: raw(c.querySelector('h2')), sub: raw(c.querySelector('.panel-sub')), heads: [...c.querySelectorAll('th')].map(raw), link: c.querySelector('a.panel-link')?.getAttribute('href'),
-        cr: rect(c), lr: rect(l), ladderRows: l.querySelectorAll('tbody tr').length, ladderHeads: [...l.querySelectorAll('th')].map(raw),
-        sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }
-    })
-    ok(!!rr, `${T}: both the ladder card and the round robin card are on the page`)
-    if (rr) {
-      ok(JSON.stringify(rr.rows) === JSON.stringify(WANT), `${T}: the top five of the standings, in order (${JSON.stringify(rr.rows)})`)
-      ok(rr.title === 'Round robin standings' && rr.sub.startsWith('Autumn Season 2026'), `${T}: title and season (${rr.title} / ${rr.sub})`)
-      ok(JSON.stringify(rr.heads) === JSON.stringify(['#', 'Player', 'Points', 'W–L']), `${T}: columns (${rr.heads})`)
-      ok(rr.link === '/leaderboard', `${T}: View all goes to the Leaderboard (${rr.link})`)
-      ok(rr.ladderRows === 5 && rr.ladderHeads.join('|') === '#|Player|Rating|Change', `${T}: the ladder is unchanged (${rr.ladderRows} rows, ${rr.ladderHeads})`)
-      ok(rr.cr.top >= rr.lr.bottom, `${T}: the round robin card sits under the ladder (ladder ends ${rr.lr.bottom}, card starts ${rr.cr.top})`)
-      ok(Math.abs(rr.cr.left - rr.lr.left) <= 1 && Math.abs(rr.cr.w - rr.lr.w) <= 1, `${T}: in the same column, same width (${JSON.stringify([rr.cr, rr.lr])})`)
-      ok(rr.sw <= rr.cw, `${T}: no sideways scroll`)
-    }
+    const p = await open('/', { width, ...sportFlags, ...asWho(who) })
+    await p.waitForSelector('[data-test="board-toggle"]', { timeout: 5000 }).catch(() => {})
+    // 1. by default: the ladder, alone, with the switch above it
+    let a = await p.evaluate(SNAP)
+    ok(a.n === 1 && a.ladder && !a.rr, `${T}: by default one leaderboard, the ladder (${a.n} cards, ladder ${a.ladder}, round robin ${a.rr})`)
+    ok(a.ladderRows === 5 && a.ladderHeads.join('|') === '#|Player|Rating|Change', `${T}: the ladder is as it was (${a.ladderRows} rows, ${a.ladderHeads})`)
+    ok(JSON.stringify(a.btns) === JSON.stringify([['Ladder', 'true'], ['Round robin', 'false']]), `${T}: the switch says Ladder | Round robin with the ladder on (${JSON.stringify(a.btns)})`)
+    ok(a.tgr && a.cr && a.cr.top >= a.tgr.bottom, `${T}: the switch sits above the card (${JSON.stringify([a.tgr, a.cr])})`)
+    // the switch is easy to tap and nothing covers it
+    // (scrolled into view first: a point below the screen has nothing to hit)
+    await p.evaluate(() => document.querySelector('[data-test="board-toggle"]').scrollIntoView({ block: 'center' })); await p.waitForTimeout(150)
+    const hit = await p.evaluate(() => [...document.querySelectorAll('[data-test="board-toggle"] button')].map(b => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { h: Math.round(r.height), w: Math.round(r.width), onTop: !!e && b.contains(e), inside: r.left >= 0 && r.right <= innerWidth } }))
+    ok(hit.length === 2 && hit.every(x => x.h >= 40 && x.w >= 80 && x.onTop && x.inside), `${T}: both buttons are big enough to tap and not covered (${JSON.stringify(hit)})`)
+    // 2. switch to the round robin: it replaces the ladder, in the same place
+    await press(p, width, 'board-roundrobin')
+    let b = await p.evaluate(SNAP)
+    ok(b.n === 1 && b.rr && !b.ladder, `${T}: after switching, one leaderboard, the round robin standings (${b.n} cards, ladder ${b.ladder}, round robin ${b.rr})`)
+    ok(JSON.stringify(b.rows) === JSON.stringify(WANT), `${T}: the top five of the standings, in order (${JSON.stringify(b.rows)})`)
+    ok(b.title === 'Round robin standings' && b.sub.startsWith('Autumn Season 2026'), `${T}: title and season (${b.title} / ${b.sub})`)
+    ok(JSON.stringify(b.heads) === JSON.stringify(['#', 'Player', 'Points', 'W–L']), `${T}: columns (${b.heads})`)
+    ok(b.link === '/leaderboard', `${T}: View all goes to the Leaderboard (${b.link})`)
+    ok(JSON.stringify(b.btns) === JSON.stringify([['Ladder', 'false'], ['Round robin', 'true']]), `${T}: the switch now has Round robin on (${JSON.stringify(b.btns)})`)
+    ok(b.tgr.top === a.tgr.top && b.cr.top === a.cr.top && Math.abs(b.cr.left - a.cr.left) <= 1 && Math.abs(b.cr.w - a.cr.w) <= 1, `${T}: the switch and the card stay where they were, same width (${JSON.stringify([a.tgr, a.cr, b.tgr, b.cr])})`)
+    ok(b.sw <= b.cw, `${T}: no sideways scroll`)
+    // 3. and back
+    await press(p, width, 'board-ladder')
+    a = await p.evaluate(SNAP)
+    ok(a.n === 1 && a.ladder && a.ladderRows === 5 && JSON.stringify(a.btns) === JSON.stringify([['Ladder', 'true'], ['Round robin', 'false']]), `${T}: back to the ladder (${JSON.stringify([a.n, a.ladderRows, a.btns])})`)
+    // 4. the choice is remembered: choose the round robin, leave and come back
+    await press(p, width, 'board-roundrobin')
+    const st = await STORED(p)
+    const keys = Object.keys(st)
+    ok(keys.length === 1 && st[keys[0]] === 'roundrobin', `${T}: exactly one choice is stored, "roundrobin" (${JSON.stringify(st)})`)
+    ok(who === 'visitor' ? keys[0] === 'rally.homeBoard.visitor' : (keys[0] && keys[0].startsWith('rally.homeBoard.') && keys[0] !== 'rally.homeBoard.visitor'), `${T}: stored under ${who === 'visitor' ? 'the visitor key' : "this signed-in user's own key"} (${keys[0]})`)
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForSelector('[data-test="board-toggle"]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(400)
+    b = await p.evaluate(SNAP)
+    ok(b.n === 1 && b.rr && JSON.stringify(b.rows) === JSON.stringify(WANT) && b.btns[1][1] === 'true', `${T}: after a reload it is still the round robin standings (${b.n}, ${b.rr}, ${JSON.stringify(b.btns)})`)
+    await p.goto(BASE + '/leaderboard', { waitUntil: 'networkidle' }); await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(400)
+    b = await p.evaluate(SNAP)
+    ok(b.n === 1 && b.rr, `${T}: and after visiting another page and coming back (${b.n}, round robin ${b.rr})`)
+    // 5. switching back is remembered too
+    await press(p, width, 'board-ladder'); await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(400)
+    a = await p.evaluate(SNAP)
+    ok(a.n === 1 && a.ladder, `${T}: choosing the ladder again is remembered too (${a.n}, ladder ${a.ladder})`)
     ok(p.errs.length === 0, `${T}: no page errors ${p.errs}`)
     await close(p)
   }
+
+  // the switch works from the keyboard
+  {
+    const p = await open('/', { width: 1280 })
+    await p.waitForSelector('[data-test="board-toggle"]', { timeout: 5000 }).catch(() => {})
+    await p.focus('[data-test="board-roundrobin"]'); await p.keyboard.press('Space'); await p.waitForTimeout(250)
+    let a = await p.evaluate(SNAP)
+    ok(a.rr && !a.ladder, 'keyboard: Space on "Round robin" switches to the standings')
+    await p.focus('[data-test="board-ladder"]'); await p.keyboard.press('Enter'); await p.waitForTimeout(250)
+    a = await p.evaluate(SNAP)
+    ok(a.ladder && !a.rr, 'keyboard: Enter on "Ladder" switches back')
+    await close(p)
+  }
+  // each person has their own choice: nobody else's, and not the visitor's, shows up for a signed-in player (and the other way round)
+  for (const [label, who, preset, want] of [
+    ['a visitor who chose the round robin does not change what a signed-in player sees', 'player', { 'rally.homeBoard.visitor': 'roundrobin' }, 'ladder'],
+    ["another user's choice does not change what this player sees", 'player', { 'rally.homeBoard.someone-else': 'roundrobin' }, 'ladder'],
+    ["another user's choice does not change what a visitor sees", 'visitor', { 'rally.homeBoard.someone-else': 'roundrobin' }, 'ladder'],
+    ['a visitor who chose the round robin on an earlier visit sees it at once', 'visitor', { 'rally.homeBoard.visitor': 'roundrobin' }, 'roundrobin'],
+    ['a stored value that is not a real choice means the ladder', 'visitor', { 'rally.homeBoard.visitor': 'garbage' }, 'ladder'],
+  ]) {
+    const p = await open('/', { width: 375, ls: preset, ...asWho(who) })
+    await p.waitForSelector('[data-test="board-toggle"]', { timeout: 5000 }).catch(() => {})
+    const a = await p.evaluate(SNAP)
+    ok(a.n === 1 && (want === 'ladder' ? a.ladder : a.rr), `${label}: shows the ${want} (${a.n} cards, ladder ${a.ladder}, round robin ${a.rr})`)
+    ok(p.errs.length === 0, `${label}: no page errors ${p.errs}`)
+    await close(p)
+  }
+  // a browser that will not store the choice: the switch still works, nothing breaks, and the next visit simply starts on the ladder
+  for (const who of ['player', 'visitor']) {
+    const p = await open('/', { width: 375, blockBoardStorage: true, ...asWho(who) })
+    await p.waitForSelector('[data-test="board-toggle"]', { timeout: 5000 }).catch(() => {})
+    await press(p, 375, 'board-roundrobin')
+    let a = await p.evaluate(SNAP)
+    ok(a.n === 1 && a.rr && JSON.stringify(a.rows) === JSON.stringify(WANT), `storage blocked, ${who}: the switch still works for this visit`)
+    ok(Object.keys(await STORED(p)).length === 0, `storage blocked, ${who}: nothing was stored`)
+    await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(400)
+    a = await p.evaluate(SNAP)
+    ok(a.n === 1 && a.ladder, `storage blocked, ${who}: the next visit starts on the ladder`)
+    ok(p.errs.length === 0, `storage blocked, ${who}: no page errors ${p.errs}`)
+    await close(p)
+  }
+  // no season enrolled yet: the round robin side says so, in words
   for (const [sport, sportFlags] of [['tennis', {}], ['table tennis', { pingpong: true }]])
   for (const who of ['player', 'visitor']) {
-    const p = await open('/', { width: 375, norr: true, ...sportFlags, ...(who === 'visitor' ? { anon: true } : {}) })
-    await p.waitForSelector('[data-test="rr-card"]', { timeout: 5000 }).catch(() => {})
+    const p = await open('/', { width: 375, norr: true, ...sportFlags, ...asWho(who) })
+    await p.waitForSelector('[data-test="board-toggle"]', { timeout: 5000 }).catch(() => {})
+    await press(p, 375, 'board-roundrobin')
     const e = await p.evaluate(() => ({ rows: document.querySelectorAll('[data-test="rr-card"] tbody tr').length, msg: document.querySelector('[data-test="rr-empty"]')?.textContent?.trim() }))
     ok(e.rows === 0 && e.msg === 'Standings appear once the first week of the season starts.', `${sport} ${who} home, nobody enrolled yet: a short message, not an empty table (${JSON.stringify(e)})`)
     ok(p.errs.length === 0, `${sport} ${who} home, nobody enrolled: no page errors ${p.errs}`)

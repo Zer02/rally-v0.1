@@ -1,5 +1,5 @@
 <!--
-  HomeWelcome — v0.0.8.6 (picture from heroScene since v0.0.9.1; the round robin standings sit under the ladder, tennis since v0.0.9.2 and every sport since v0.0.9.4). What a visitor (not signed in) sees, in the style of the new mockups: a hero with the
+  HomeWelcome — v0.0.8.6 (picture from heroScene since v0.0.9.1; one leaderboard at a time, switched between the ladder and the round robin standings since v0.0.9.5). What a visitor (not signed in) sees, in the style of the new mockups: a hero with the
   pitch, two buttons and an illustration; the league's numbers; the top of the ladder beside the round robin's
   week; and a row of what Rally does. Numbers come from tables anyone can read, so a visitor sees the same as a
   member. When no league is known yet, the numbers and cards are left out and the pitch stands on its own.
@@ -25,8 +25,7 @@
       <HomeStatStrip :players="players" :matches="matches" :matches-week="matchesWeek" :streak="streak" />
       <div class="panels">
         <div class="boards">
-          <HomeLadderCard :rows="ladder" />
-          <HomeRoundRobinCard v-if="showRr" :rows="roundRobin" :season-name="season?.name" />
+          <HomeBoardPanel :ladder="ladder" :round-robin="roundRobin" :season-name="season?.name" :show-toggle="showRr" />
         </div>
         <HomeSeasonCard :season="season" :strip="scene.src" />
       </div>
@@ -47,8 +46,7 @@ import { useHomeData } from '@/composables/useHomeData'
 import { heroCopy, heroScene, showsRoundRobinBoard } from '@/lib/homeStats'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import HomeStatStrip from './HomeStatStrip.vue'
-import HomeLadderCard from './HomeLadderCard.vue'
-import HomeRoundRobinCard from './HomeRoundRobinCard.vue'
+import HomeBoardPanel from './HomeBoardPanel.vue'
 import HomeSeasonCard from './HomeSeasonCard.vue'
 import HomeFeatures from './HomeFeatures.vue'
 import DuskBanner from './DuskBanner.vue'
@@ -63,7 +61,7 @@ const shownSport = computed(() => {
   return l ? getSport(l.sport) : sport.value
 })
 const copy = computed(() => heroCopy(shownSport.value))
-// every league also shows the round robin standings, under the ladder
+// a league can show the ladder or the round robin standings, one at a time (the person's choice is remembered)
 const showRr = computed(() => showsRoundRobinBoard(shownSport.value.key))
 // The hero picture: a dusk tennis court for court sports, an outdoor ping pong table for table sports.
 // The files, their sizes and their crops live in heroScene, which the signed-in home and the profile header share.
