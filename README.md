@@ -959,6 +959,16 @@ Building-scale ping pong rating tracker. Vue 3 + Vite + Supabase. No SSR, no com
 - **Looked at, not just tested:** I opened the home page as a visitor at 375 (round robin chosen) and 1280 (ladder chosen, table tennis) and looked at it.
 - **Results:** JS 65, database 126 (0 skipped), browser 1219 checks pass, and the production build is clean.
 
+### v0.0.9.6 — Singles / doubles preference per player in the court generator
+
+> Each player ticked in "Generate court matches" can now be set to Any, Singles or Doubles. It is a soft preference: it never benches anyone, and when the courts cannot give everyone their pick it bends and says who it bent for. Level fairness is unchanged.
+
+- **Rules:** (1) who plays is unchanged and ignores preferences (as many as the courts allow, fewest matches played go first); (2) among the splits that use exactly those players, the one that disappoints the fewest wins, then more courts, then fewer doubles; (3) doubles seats go to doubles-preferrers, then "Any", then singles-preferrers, and when a format is oversubscribed the players who have played the most this season are bent first; (4) inside the doubles group and the singles group, players are still ordered by blended strength (season points rank + round robin Elo rank), and each doubles pod is strongest + weakest vs the middle two.
+- **Database:** `generate_court_matches()` gains a fourth argument `p_preferences` (JSON `{profile id: "singles" | "doubles"}`) and returns `preferences_bent`. The old three-argument function is dropped. With no preferences it behaves exactly as v0.0.4.0 (checked on 66 inputs against the old function).
+- **Changed:** `supabase/migrations/supabase-migration-v0.0.9.6.sql`, `src/lib/courtPrefs.ts` (new), `src/components/tournament/CourtGeneratorForm.vue`, `src/stores/tournaments.ts`, `src/views/TournamentView.vue`, `tests/db/court-generator.test.mjs` (new), `tests/js/court-prefs.test.mjs` (new).
+- **Manual steps:** run the migration in the Supabase SQL Editor (needs v0.0.4.0 applied), then deploy the frontend. Preferences are remembered between rounds while the form is open, not saved to the database.
+- **Tests:** 11 database tests (no preferences = old behaviour, all-doubles, all-singles, mixed room stays level, bending order, nobody benched by a preference, admin only, migration re-runnable and guarded) and 6 JS tests. Results: JS 69, database 137, production build clean.
+
 ## Quick start
 
 ### 1. Supabase setup

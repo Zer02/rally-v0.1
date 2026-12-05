@@ -273,8 +273,12 @@ async function handleAddMatch(playerAId: string, playerBId: string, playerA2Id?:
   addingMatch.value = false
 }
 
-async function handleGenerateCourts(attendeeIds: string[], courtCount: number) {
-  return store.generateCourtMatches(attendeeIds, courtCount)
+async function handleGenerateCourts(
+  attendeeIds: string[],
+  courtCount: number,
+  preferences: Record<string, 'singles' | 'doubles'>,
+) {
+  return store.generateCourtMatches(attendeeIds, courtCount, preferences)
 }
 
 async function handleRemove(matchId: string) {

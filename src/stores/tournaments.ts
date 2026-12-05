@@ -334,13 +334,21 @@ export const useTournamentsStore = defineStore('tournaments', () => {
   // one — safe to call repeatedly for "next round" within one session.
   // Doesn't check for season rematches (unlike startWeek) — this is a
   // quick best-matches-right-now snapshot, not a fairness rotation.
-  async function generateCourtMatches(attendeeIds: string[], courtCount: number) {
+  // v0.0.9.6: `preferences` maps a player id to 'singles' or 'doubles'. It is
+  // soft — it never benches anyone and bends when the courts can't honour
+  // everybody; `preferences_bent` lists who got the other format.
+  async function generateCourtMatches(
+    attendeeIds: string[],
+    courtCount: number,
+    preferences: Record<string, 'singles' | 'doubles'> = {},
+  ) {
     if (!active.value) throw new Error('No active season')
 
     const { data, error: err } = await supabase.rpc('generate_court_matches', {
       p_tournament_id: active.value.id,
       p_attendee_ids: attendeeIds,
       p_court_count: courtCount,
+      p_preferences: preferences,
     })
     if (err) throw new Error(err.message)
 
@@ -351,6 +359,7 @@ export const useTournamentsStore = defineStore('tournaments', () => {
       singles_count: number
       match_ids: string[]
       benched_profile_ids: string[]
+      preferences_bent: string[]
     }
   }
 
